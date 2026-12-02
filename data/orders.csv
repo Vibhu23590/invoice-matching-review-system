@@ -1,0 +1,7 @@
+po,vendor_id,site,scope,codes,currency,limit_rupees,status
+PO-2401,V01,Delhi,Network rollout services,NET-SET|NET-OPS,INR,100000,Open
+PO-2402,V02,Delhi,Quarterly facilities maintenance,FAC-QTR,INR,48000,Open
+PO-2403,V02,Bengaluru,Quarterly facilities maintenance,FAC-QTR,INR,48000,Open
+PO-2404,V03,Pune,Calibration services,CAL-BENCH,INR,75000,Open
+PO-2405,V04,Delhi,Office stationery,PAP-A4|PEN-BOX,INR,30000,Open
+PO-2406,V05,Mumbai,Design services,DES-KIT,INR,65000,Open

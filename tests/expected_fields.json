@@ -1,0 +1,666 @@
+{
+  "A1_Northstar_milestone": {
+    "document_type": "invoice",
+    "vendor": "Northstar IT Services",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "NS-1042",
+    "date": "2026-11-12",
+    "po": "PO-2401",
+    "site": "Delhi",
+    "currency": "INR",
+    "total": "60000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Network rollout / installation milestone",
+        "code": "NET-SET"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Northstar IT Services"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "NS-1042"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2401"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 60,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "NET-SET"
+      }
+    ]
+  },
+  "A2_Cedar_maintenance": {
+    "document_type": "invoice",
+    "vendor": "Cedar Facilities",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "CF-852",
+    "date": "2026-11-12",
+    "po": "PO-2402",
+    "site": "Delhi",
+    "currency": "INR",
+    "total": "24000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Quarterly facilities maintenance",
+        "code": "FAC-QTR"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Cedar Facilities"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "CF-852"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2402"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 24,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "FAC-QTR"
+      }
+    ]
+  },
+  "A3_Atlas_calibration": {
+    "document_type": "invoice",
+    "vendor": "Atlas Instruments",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "AT-309",
+    "date": "2026-11-12",
+    "po": "PO-2404",
+    "site": "Pune",
+    "currency": "INR",
+    "total": "23600.00",
+    "subtotal": "20000.00",
+    "tax": "3600.00",
+    "tax_basis": "separate",
+    "items": [
+      {
+        "description": "Calibration of bench instruments",
+        "code": "CAL-BENCH"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Atlas Instruments"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "AT-309"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2404"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 23,600.00"
+      },
+      {
+        "field": "subtotal",
+        "page": 1,
+        "quote": "subtotal INR 20,000.00"
+      },
+      {
+        "field": "tax",
+        "page": 1,
+        "quote": "tax INR 3,600.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "CAL-BENCH"
+      }
+    ]
+  },
+  "A4_Paperlane_stationery": {
+    "document_type": "invoice",
+    "vendor": "Paperlane Supply",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "PS-118",
+    "date": "2026-11-12",
+    "po": "PO-2405",
+    "site": "Delhi",
+    "currency": "INR",
+    "total": "11800.00",
+    "subtotal": "10000.00",
+    "tax": "1800.00",
+    "tax_basis": "separate",
+    "items": [
+      {
+        "description": "A4 paper cartons",
+        "code": "PAP-A4"
+      },
+      {
+        "description": "Pen box sets",
+        "code": "PEN-BOX"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Paperlane Supply"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "PS-118"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2405"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 11,800.00"
+      },
+      {
+        "field": "subtotal",
+        "page": 1,
+        "quote": "subtotal INR 10,000.00"
+      },
+      {
+        "field": "tax",
+        "page": 1,
+        "quote": "tax INR 1,800.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "PAP-A4"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "PEN-BOX"
+      }
+    ]
+  },
+  "A5_Harbor_design": {
+    "document_type": "invoice",
+    "vendor": "Harbor Studio",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "HS-712",
+    "date": "2026-11-12",
+    "po": "PO-2406",
+    "site": "Mumbai",
+    "currency": "INR",
+    "total": "42000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Brand design kit",
+        "code": "DES-KIT"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Harbor Studio"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "HS-712"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2406"
+      },
+      {
+        "field": "currency",
+        "page": 2,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 2,
+        "quote": "Total payable INR 42,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "DES-KIT"
+      }
+    ]
+  },
+  "E1_Northstar_scan": {
+    "document_type": "invoice",
+    "vendor": "Northstar IT Services",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "NS-1042",
+    "date": "2026-11-12",
+    "po": "PO-2401",
+    "site": "Delhi",
+    "currency": "INR",
+    "total": "60000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Network rollout / installation milestone",
+        "code": "NET-SET"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Northstar IT Services"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "NS-1042"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2401"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 60,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "NET-SET"
+      }
+    ]
+  },
+  "E2_Northstar_installment": {
+    "document_type": "invoice",
+    "vendor": "Northstar IT Services",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "NS-1043",
+    "date": "2026-11-24",
+    "po": "PO-2401",
+    "site": "Delhi",
+    "currency": "INR",
+    "total": "45000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Network rollout / operations milestone",
+        "code": "NET-OPS"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Northstar IT Services"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "NS-1043"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-24"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2401"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 45,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "NET-OPS"
+      }
+    ]
+  },
+  "E3_Cedar_missing_reference": {
+    "document_type": "invoice",
+    "vendor": "Cedar Facilities",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "CF-864",
+    "date": "2026-11-12",
+    "po": null,
+    "site": null,
+    "currency": "INR",
+    "total": "24000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Quarterly facilities maintenance",
+        "code": "FAC-QTR"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Cedar Facilities"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "CF-864"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 24,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "FAC-QTR"
+      }
+    ]
+  },
+  "E4_Atlas_tax_discrepancy": {
+    "document_type": "invoice",
+    "vendor": "Atlas Instruments",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "AT-326",
+    "date": "2026-11-12",
+    "po": "PO-2404",
+    "site": "Pune",
+    "currency": "INR",
+    "total": "24600.00",
+    "subtotal": "20000.00",
+    "tax": "3600.00",
+    "tax_basis": "separate",
+    "items": [
+      {
+        "description": "Calibration of bench instruments",
+        "code": "CAL-BENCH"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Atlas Instruments"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "AT-326"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2404"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 24,600.00"
+      },
+      {
+        "field": "subtotal",
+        "page": 1,
+        "quote": "subtotal INR 20,000.00"
+      },
+      {
+        "field": "tax",
+        "page": 1,
+        "quote": "tax INR 3,600.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "CAL-BENCH"
+      }
+    ]
+  },
+  "E5_Northstar_revision": {
+    "document_type": "invoice",
+    "vendor": "Northstar IT Services",
+    "buyer": "Meridian Operations Pvt Ltd",
+    "number": "NS-1042",
+    "date": "2026-11-12",
+    "po": "PO-2401",
+    "site": "Delhi",
+    "currency": "INR",
+    "total": "58000.00",
+    "subtotal": null,
+    "tax": null,
+    "tax_basis": "inclusive",
+    "items": [
+      {
+        "description": "Network rollout / installation milestone",
+        "code": "NET-SET"
+      }
+    ],
+    "concerns": [],
+    "evidence": [
+      {
+        "field": "vendor",
+        "page": 1,
+        "quote": "Northstar IT Services"
+      },
+      {
+        "field": "buyer",
+        "page": 1,
+        "quote": "Meridian Operations Pvt Ltd"
+      },
+      {
+        "field": "number",
+        "page": 1,
+        "quote": "NS-1042"
+      },
+      {
+        "field": "date",
+        "page": 1,
+        "quote": "2026-11-12"
+      },
+      {
+        "field": "po",
+        "page": 1,
+        "quote": "PO-2401"
+      },
+      {
+        "field": "currency",
+        "page": 1,
+        "quote": "INR"
+      },
+      {
+        "field": "total",
+        "page": 1,
+        "quote": "Total payable INR 58,000.00"
+      },
+      {
+        "field": "item_code",
+        "page": 1,
+        "quote": "NET-SET"
+      }
+    ]
+  }
+}
