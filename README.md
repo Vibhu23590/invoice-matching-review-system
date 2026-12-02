@@ -20,7 +20,7 @@ For example, a ₹45,000 invoice appears to fit a ₹1,00,000 order. If ₹60,00
 | **Rejected** | A reviewer closes the exception and records a reason. No spend is booked. |
 | **Processing failed** | The app records a technical or input error and gives guidance for another attempt. |
 
-## Why use Gemini for invoice extraction?
+## Why use Vision-Language Model for invoice extraction?
 
 Invoice layouts vary in ways that affect the decision. A page can contain both an invoice date and a due date, or place a subtotal, tax amount, and final payable amount in adjacent rows. Optical character recognition (OCR) can transcribe those values. An OCR-based pipeline would still need a way to map each value to the correct field and associate item codes with their descriptions across vendor layouts.
 
