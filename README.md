@@ -1,151 +1,127 @@
 # Invoice Matching & Review System
 
-A Streamlit accounts-payable workbench for Zamp's PS-1 case study. Upload a vendor PDF and trace the route from source evidence to an AP decision. The sample picker sends the same PDF bytes through the same Gemini endpoint and decision engine as an upload. Every new extraction uses the configured API key.
+An accounts-payable application for Zamp’s PS-1 case study, *Invoice processing — from PDF to decision*. Upload a vendor invoice to see what it bills for, which purchase order (PO) covers it, and how much of that order is still available. The app shows the source PDF, extracted fields, checks, and reason for each decision.
 
-## Run locally on Windows
-
-1. Extract the ZIP. Open the **invoice-desk** folder containing `app.py` in File Explorer. Type `powershell` in the address bar and press Enter. Use Python 3.12.
-2. Create an environment and install dependencies.
-
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
-   notepad .streamlit\secrets.toml
-   ```
-
-3. Replace the placeholder between the quotation marks on the `GEMINI_API_KEY` line with your AI Studio key. Save the file. Leave `DATABASE_URL` commented for the local demo. The app creates a SQLite database in `.local`. Secrets must be plain TOML at the top level.
-
-   ```toml
-   GEMINI_API_KEY = "your-actual-key"
-   GEMINI_MODEL = "gemini-3.5-flash-lite"
-   ```
-
-4. Check the full digital and scanned path with your real key. This consumes two API requests if both calls complete. It uses a temporary database, so the interactive demo starts fresh.
-
-   ```powershell
-   .\.venv\Scripts\python.exe check_live.py
-   .\.venv\Scripts\python.exe -m streamlit run app.py
-   ```
-
-5. Open the local URL printed in the terminal. Select **A1**, click **Process invoice**, then select **E1** and click again. Expand the source panel and open the original approval. **Run history** contains the saved outcomes. Stop the server with Ctrl+C.
-
-Use your AI Studio project's active free-tier quota for a PDF-capable model that supports structured output and the Interactions API. The model ID is configurable in secrets. For this public demo use synthetic documents. Google's free tier may use submitted content to improve its products. An invalid key, unavailable model, invalid response, exhausted quota, or network failure appears as **Processing failed** with a retry action. No amount is booked. A blank key disables the process button.
-
-## Data and demo order
-
-The procurement CSVs contain five approved vendors and six open POs. The five A-series invoices can each be the first live input in a fresh workspace. Each E-series file is a real test document and is downloadable inside the app.
-
-| PDF | Invoice | Key evidence | Expected result |
-| --- | --- | --- | --- |
-| A1 Northstar milestone | NS-1042 | INR 60,000 against PO-2401 for INR 100,000 | Approved, remaining INR 40,000 |
-| A2 Cedar maintenance | CF-852 | Delhi service, explicit PO-2402, INR 24,000 | Approved, remaining INR 24,000 |
-| A3 Atlas calibration | AT-309 | INR 20,000 net + INR 3,600 tax | Approved, remaining INR 51,400 |
-| A4 Paperlane stationery | PS-118 | Two allowed SKUs plus separate tax, INR 11,800 | Approved, remaining INR 18,200 |
-| A5 Harbor design | HS-712 | Two-page invoice, bundled design kit, tax-inclusive INR 42,000 | Approved, remaining INR 23,000 |
-| E1 Northstar scan | NS-1042 | Grayscale image-only copy of A1 with different PDF bytes | After A1, blocked as duplicate, remaining INR 40,000 |
-| E2 Northstar installment | NS-1043 | New INR 45,000 invoice on PO-2401 | After A1, needs review, projected overage INR 5,000, allowed INR 500 |
-| E3 Cedar missing reference | CF-864 | Same service for two open orders, missing PO and service site | Needs review. Ask which site and PO. Both PO numbers appear |
-| E4 Atlas tax discrepancy | AT-326 | INR 20,000 + INR 3,600 tax with INR 24,600 printed payable | Needs review. Request a corrected tax breakdown or total. The discrepancy is INR 1,000 |
-| E5 Northstar revision | NS-1042 | Same invoice number as A1, replacement total INR 58,000 | After A1, needs review. Compare with the linked original. No new booking |
-
-Use **E1–E4** as the four formal edge cases requested by the guide. Use **E5** as an additional robustness test or an alternative to E4 in conversation. E1, E2 and E5 depend on A1 being approved first. In isolation E1 represents a legitimate scanned invoice, and E2 represents an installment the order can still cover. A repeated click that starts a new run produces a new audit record while the original approval remains the only booking.
+For example, a ₹45,000 invoice appears to fit a ₹1,00,000 order. If ₹60,000 has already been approved, only ₹40,000 remains. The app flags the proposed ₹5,000 overage, shows the earlier spend, and gives the reviewer a way to resolve the exception.
 
 ## How a decision is made
 
-1. Validate size, page count, PDF readability and encryption status. Create a unique run ID.
-2. Send the original PDF to Gemini with a schema and extraction instructions. A small digital invoice and an image-only scan use the same VLM call. Missing values stay null. The fixed contract includes source snippets and 1-based page references.
-3. Resolve supplier and billed-to company. Check invoice type, date, currency, positive gross total, and critical field references. The source pane lets AP compare extracted fields with the rendered original. Quotes are model-transcribed. A matching quote and page number support inspection and do not independently prove scan accuracy.
-4. Check the fingerprint and earlier approved invoices in this workspace. A verified repeat links back to its approval. Changed details under an approved vendor/number pair trigger review.
-5. Match the explicit PO, supplier, currency, open status and billed item codes. If no PO is present, suggest matching orders with their site, service and available balance. Human confirmation is required even with a single suggestion.
-6. Compare gross against the original authorization less earlier approvals. Only approving a run changes cumulative spend. The SQLite write transaction or PostgreSQL workspace row lock protects the duplicate check and balance calculation from concurrent uploads.
-7. Persist the PDF, extracted fields, checks, timestamps, historical balance snapshot and action. The dashboard reopens the saved decision without a new Gemini call. A technical failure can be retried.
+1. **Read the document.** Validate the PDF and send it to Gemini. Both uploaded files and built-in samples use the same extraction path. The interface shows each stage as it runs.
+2. **Validate the fields.** Check the invoice number, date, supplier, buyer, currency, payable total, and supporting page references. When tax is stated separately, reconcile the printed subtotal and tax with the gross total.
+3. **Check previous approvals.** A file fingerprint detects identical copies. Supplier identity, invoice number, and financial details help recognize a repeat even when the supplier sends a new scan. A changed amount under an approved invoice number triggers review.
+4. **Match the PO.** Check the supplier, currency, order status, authorized item codes, and service site when supplied. If the PO reference is missing, show candidate orders and the details that distinguish them.
+5. **Check the balance and record the decision.** Compare the invoice against the current PO authorization, earlier approvals, and the lifetime tolerance. The duplicate check and booking take place in one database transaction. Run history retains the evidence, checks, and balance at the time of the decision.
 
-### Company policy assumptions
+| Outcome | What happens |
+| --- | --- |
+| **Approved** | The invoice clears the next AP step. Its amount counts against the PO. |
+| **Needs review** | The reviewer sees the failed checks, suggested action, and any candidate POs. The amount remains unbooked until approval. |
+| **Blocked as duplicate** | The result links to the earlier approval. The PO is charged once. |
+| **Rejected** | A reviewer closes the exception and records a reason. No spend is booked. |
+| **Processing failed** | The app records a technical or input error and gives guidance for another attempt. |
 
-- Meridian Operations Pvt Ltd is the buyer. The dataset covers one INR invoice per file, up to 6 MB and 12 pages. A PDF upload represents an attachment already received by AP.
-- An active supplier and an explicit open PO with matching service or SKU codes are necessary for automatic approval. Missing codes on an otherwise plausible free-text invoice require human review. Site, when present, must match the order.
-- POs in this exercise authorize gross spend on listed codes. The engine checks source-supported item codes and cumulative gross value. Quantity received, contractual unit pricing and goods-receipt matching would require additional procurement records.
-- For separately stated tax, net plus tax must reconcile to gross within INR 0.01. A clearly labeled all-inclusive charge may omit the breakdown. Complex discounts, withholding, freight and unreadable documents require AP review.
-- Lifetime PO tolerance is the lower of 1% of the original PO or INR 500. On PO-2401 an installment of INR 40,500 after A1 is within tolerance. INR 40,500.01 requires review. A negative remaining balance shows the approved overage explicitly.
-- Only approvals count against an order. The handoff ends at approval for the next AP step. A reviewer can approve or reject exceptions in the app. The app does not issue payments.
-- Each workspace is isolated using an unguessable token in its URL. Anyone holding that workspace URL can open its history and documents. Use synthetic inputs for a shared demo. **Start fresh workspace** creates a new ledger and preserves previous workspaces.
+## Why use Gemini for invoice extraction?
 
-## Resolve an invoice manually
+Invoice layouts vary in ways that affect the decision. A page can contain both an invoice date and a due date, or place a subtotal, tax amount, and final payable amount in adjacent rows. Optical character recognition (OCR) can transcribe those values. An OCR-based pipeline would still need a way to map each value to the correct field and associate item codes with their descriptions across vendor layouts.
 
-Open a **Needs review** result after processing or from **Run history**. Enter a review note and click **Approve** or **Reject**. For approval, confirm the open purchase order that should be charged. The app verifies the vendor, invoice identity, INR amount, duplicate history and current PO balance before booking the approval. A rejection records the reason without booking spend. The saved result includes the manual decision and original automated assessment.
+The app uses **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) as a vision-language model (VLM). It accepts the original PDF, uses text and visual layout together, and returns the requested fields as structured JSON in one API call. Digital PDFs and image-only scans share one implementation, which avoids maintaining a separate OCR installation and vendor-specific parsing templates. Each critical field includes a model-transcribed source excerpt and page number that an analyst can inspect alongside the original. [Gemini document processing](https://ai.google.dev/gemini-api/docs/document-processing) · [Structured output](https://ai.google.dev/gemini-api/docs/structured-output)
 
-To try both actions, approve **E3** after confirming the correct site and choosing its PO, then reject **E4** and record the tax discrepancy in the review note.
+**Error handling.** The extraction prompt asks Gemini to return `null` for missing or illegible values and to preserve conflicting printed amounts. Pydantic validates the response structure. Python then verifies the business rules. For example, a PDF showing ₹20,000 subtotal, ₹3,600 tax, and ₹24,600 payable goes to review because the figures differ by ₹1,000. Source excerpts help a reviewer investigate possible transcription errors. Invalid API credentials, quota exhaustion, network failures, or malformed model output produce **Processing failed** and leave the PO balance available.
 
-## Amend a purchase order
+### Extraction cost
 
-In **Purchase orders**, select an open PO under **Amend purchase order**. Enter the new authorized total in INR and a reason, then click **Save amendment**. The workspace stores the increase and its history. Prior invoice decisions retain the amounts they were based on. Future matches and manual approvals use the current limit.
+Google lists the following standard Gemini Developer API rates for the configured model, checked **3 December 2026**. PDF document tokens are billed at the image input rate. [Google’s Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)
 
-To resolve **E2**, process A1 and E2 first. Once procurement confirms the increase, amend **PO-2401** from INR 100,000 to **INR 105,000**. Return to **Run history → Needs review**, open the existing E2 result, and approve it with a note referencing the amendment. The remaining PO balance will be INR 0. A fresh demo workspace starts with the original procurement data.
+| Billable usage | Free tier, within project quota | Standard paid tier (USD per 1 million tokens) |
+| --- | ---: | ---: |
+| Input, including the prompt and PDF | $0 | $0.30 |
+| Output, including thinking tokens | $0 | $2.50 |
 
-## GitHub and Streamlit Community Cloud
+For an **illustrative** request with 2,000 billable input tokens and 800 billable output tokens, the paid extraction cost would be **$0.0026**: `(2,000 × $0.30 + 800 × $2.50) / 1,000,000`. Actual usage depends on the document and response. This example covers model inference only.
 
-1. Create an empty GitHub repository, for example `invoice-desk`. In the folder containing `app.py`, run the following after replacing the remote URL. Git must be installed and authenticated.
+Each new extraction or retry can use API quota. Viewing history, checking PO balances, manually reviewing an invoice, and recording a PO amendment all use saved data and Python rules. These operations incur **zero additional model calls**. Local OCR can run without per-token charges. The cost advantage for this project is combining document reading and field extraction in one hosted request while keeping repeat lookups and decisions local to the application.
 
-   ```powershell
-   git init
-   git add .
-   git status --short
-   git check-ignore .streamlit/secrets.toml
-   git commit -m "Build invoice processing demo"
-   git branch -M main
-   git remote add origin https://github.com/YOUR-USERNAME/invoice-desk.git
-   git push -u origin main
-   ```
+## Procurement data and policy
 
-   The ignore check should print the local secrets path. Only the example secrets file and config belong in the commit. If you upload through the GitHub website, select the project files explicitly and omit local secrets, .venv and .local.
+The repository includes [five synthetic vendors and six purchase orders](data/) and [ten synthetic invoice PDFs](samples/). The documents cover partial billing, a multipage invoice, an image-only duplicate, cumulative overbilling, ambiguous PO references, inconsistent tax arithmetic, and a revised invoice.
 
-2. For durable hosted history, create a PostgreSQL database, e.g. a Neon project. Copy its PostgreSQL connection string including the password and TLS options. The database user needs permission to create tables and indexes. The app creates its schema on startup.
+- Meridian Operations Pvt Ltd is the buyer. Each input represents one INR invoice in an unlocked PDF of up to 6 MB and 12 pages.
+- Automatic approval requires an approved supplier and an explicit open PO with matching currency and authorized item codes. An inferred PO requires human confirmation. Receiving records and contractual unit prices would be needed for three-way matching.
+- PO authorizations are tax-inclusive. Separately stated net and tax must reconcile to the gross total within ₹0.01. A clearly labeled tax-inclusive total may omit the breakdown.
+- The cumulative tolerance is the lower of **1% of the current PO limit or ₹500**. All installments share that allowance. Negative remaining balances show approved overages explicitly.
+- Approval clears the invoice for the next AP step. The app records decisions and spend. Payment execution is outside its scope.
 
-3. In [Streamlit Community Cloud](https://share.streamlit.io), create an app from the GitHub repository, branch `main`, and entry point `app.py`. Under **Advanced settings**, select Python 3.12 and put the following in **Secrets**. Replace the example values privately. Cloud secrets are configured separately from your local file.
+## Manual review and PO amendments
 
-   ```toml
-   GEMINI_API_KEY = "your-actual-key"
-   GEMINI_MODEL = "gemini-3.5-flash-lite"
-   DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
-   ```
+Open a **Needs review** result after processing or from **Run history**. Enter a review note and choose **Approve** or **Reject**. For approval, confirm the open PO to charge. The app checks vendor and invoice identity, a positive INR amount, prior approvals, and the current balance before booking. The saved record includes the reviewer’s decision, note, timestamp, and original automated assessment.
 
-4. Deploy. Confirm **PostgreSQL** appears in the sidebar. Local SQLite also runs on a host, but local disk can reset on redeployment. Open the app's **base URL** in a private browser window and run A1 then E1. Bookmark the workspace URL and reopen it to confirm the results persist. For submission, share the base URL without the workspace query so the reviewer starts fresh. Set viewer access so the coordinator can open the app.
+Under **Purchase orders → Amend purchase order**, record a procurement-authorized increase by entering the new total and reason. **Amendment history** shows the old and new limits. An existing invoice awaiting review can use the amended limit immediately, without another upload or Gemini request. Earlier decisions retain their historical balance snapshots.
+
+## Run locally on Windows
+
+Use Python 3.12. From the repository directory containing `app.py`, open PowerShell and run:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .streamlit\secrets.toml)) {
+    Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml
+}
+notepad .streamlit\secrets.toml
+```
+
+Set these top-level entries in the local secrets file. Supply your own Google AI Studio key and keep the file out of version control.
+
+```toml
+GEMINI_API_KEY = "your-actual-key"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+```
+
+Start the app and open the URL printed in the terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Local runs use SQLite in `.local/desk.sqlite3` by default. Each workspace has its own history, approvals, and amendments. Bookmark its URL to return to it. Anyone with that workspace URL can access its invoices. Use synthetic documents in a publicly shared deployment. Google’s free tier may use submitted content to improve its products. [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+
+## Deploy on Streamlit Community Cloud
+
+1. Connect the GitHub repository to Streamlit Community Cloud. Select the branch containing the app, choose `app.py` as the entry point, and use Python 3.12.
+2. For durable hosted history, provision PostgreSQL and copy the connection string, including its TLS options. The database role needs permission to create tables and indexes.
+3. In **Advanced settings → Secrets**, enter the Gemini settings above and add the PostgreSQL connection string. The app creates its schema on startup.
+4. Deploy and confirm **PostgreSQL** appears in the sidebar. The base app URL opens a fresh workspace. The URL containing the workspace token reopens its saved history. [Streamlit deployment](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) · [Secrets management](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management)
+
+```toml
+DATABASE_URL = "postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require"
+```
 
 ## Verification
 
-From the extracted directory on Windows:
+Run the offline suite from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The tests use controlled extraction responses to check decisions, cumulative tolerance boundaries, duplicate submissions, workspace isolation, PO amendments, and failure recovery. Set `TEST_DATABASE_URL` to a disposable PostgreSQL database to exercise that backend.
+
+With a configured Gemini key, run an end-to-end check against the bundled PDFs:
+
+```powershell
 .\.venv\Scripts\python.exe check_live.py --all
 ```
 
-The offline suite injects known extraction responses into the same business workflow. It exercises all ten documents, isolation, concurrent duplicate uploads, technical failure and retry, image-only scan, tax mismatch, inclusive/exclusive tolerance boundary and missing evidence. To test an actual PostgreSQL instance, set `TEST_DATABASE_URL` to a disposable database before running the tests. The full live rehearsal uses up to ten Gemini requests, compares key fields and decisions with expected values, prints elapsed times, and never reads the test fields into the live extractor.
-
-## Five-minute video and live interview
-
-| Time | Action and narration |
-| --- | --- |
-| 0:00–0:25 | Open a fresh workspace. Explain that an AP analyst needs to verify who billed, what was ordered and how much is still authorized. |
-| 0:25–1:35 | Process A1. Point to the original PDF, extracted amount, PO and change from INR 100,000 to INR 40,000. |
-| 1:35–2:55 | Process E2. Explain that INR 45,000 appears below the original PO but would push cumulative approvals to INR 105,000. Point to the next action. |
-| 2:55–4:00 | If rehearsed timing allows, process E1. Show the image-only document, original approval link and unchanged INR 40,000 balance. |
-| 4:00–4:45 | Open history, filter by Needs review, and reopen the installment. Explain that Gemini reads the document and explicit company policy determines the outcome. |
-| 4:45–4:55 | State one limitation: receiving records would let the workflow verify actual delivery before approval. |
-
-Record your own screen with the live app and narration. No slides. Submit the runnable app URL and the recording URL. For the follow-up interview keep E3 and E4 ready, and E5 if asked about revisions. The Day 1 choice email subject is **ASA Case Study — Vibhu Shriwal — PS-1**. Follow the coordinator's deadline.
+The live check uses a temporary database and up to ten Gemini requests. It compares key fields and decisions with expected values and reports elapsed time per document.
 
 ## File map
 
-| File | Purpose |
+| Files | Purpose |
 | --- | --- |
-| app.py | Live processing, source preview, procurement data, history and JSON export |
-| reader.py / model.py | PDF validation, Gemini REST integration and invoice schema |
-| policy.py | Vendor, duplicate, evidence, tax, scope and cumulative-spend rules |
-| store.py / flow.py | Atomic decisions, persistence and stage reporting |
-| data/ / samples/ | Editable procurement CSVs and the ten ready-to-run PDFs |
-| tests/ / check_live.py | Offline regression suite and real-API rehearsal |
-| tools/make_samples.py | Optional fixture generator. Regeneration needs ReportLab. Running the app uses the included files. |
-
-Provider documentation: [Gemini document processing](https://ai.google.dev/gemini-api/docs/document-processing), [structured output](https://ai.google.dev/gemini-api/docs/structured-output), [model](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite), [pricing](https://ai.google.dev/gemini-api/docs/pricing), [Streamlit secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management).
+| `app.py` | Streamlit interface for processing, source inspection, manual review, PO amendments, and history |
+| `reader.py`, `model.py` | PDF validation, Gemini request, and extraction schema |
+| `policy.py` | Vendor, duplicate, tax, scope, and cumulative-spend rules |
+| `store.py`, `flow.py` | Transactional persistence, workspace isolation, and processing stages |
+| `data/`, `samples/` | Procurement reference data and synthetic invoice PDFs |
+| `tests/`, `check_live.py` | Offline regression tests and live API verification |
+| `tools/make_samples.py` | Optional PDF fixture generator using ReportLab |
