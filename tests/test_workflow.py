@@ -180,6 +180,51 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result["decision"], "Approved")
         self.assertEqual(result["balance"]["After"], 25)
 
+    def test_live_checks_and_saved_audit_match_the_held_invoice(self):
+        self.submit("A1")
+        name = "E2_Northstar_installment"
+        pdf = (ROOT / "samples" / (name + ".pdf")).read_bytes()
+        events = []
+        rid = process(
+            self.store,
+            self.space,
+            name,
+            pdf,
+            "test",
+            DEFAULT_MODEL,
+            extractor=lambda *_: Invoice.model_validate(EXPECTED[name]),
+            on_event=events.append,
+        )
+        row = self.store.detail(self.space, rid)
+        outcome = json.loads(row["outcome"])
+        audit = json.loads(row["audit"])
+        self.assertEqual(audit["events"], events[:-1])
+        self.assertEqual(events[-1]["Status"], "Saved")
+        self.assertTrue(events[-1]["Detail"].startswith("Needs review"))
+        checks = [e for e in events if e["Status"] in ("Pass", "Review", "Duplicate")]
+        self.assertEqual(
+            [e["Stage"] for e in checks], [c["Check"] for c in outcome["checks"]]
+        )
+        self.assertIn("₹40,000.00 available", checks[-1]["Detail"])
+        self.assertIn("₹5,000.00", checks[-1]["Detail"])
+
+    def test_invalid_pdf_trace_stops_before_extraction_and_checks(self):
+        events = []
+        rid = process(
+            self.store,
+            self.space,
+            "invalid.pdf",
+            b"invalid",
+            "test",
+            DEFAULT_MODEL,
+            on_event=events.append,
+        )
+        self.assertEqual(
+            self.store.detail(self.space, rid)["status"], "Processing failed"
+        )
+        self.assertIn("Failed", [e["Status"] for e in events])
+        self.assertEqual({e["Phase"] for e in events}, {"Intake", "Record"})
+
     def test_provider_contract(self):
         answer = Mock(status_code=200)
         answer.json.return_value = {

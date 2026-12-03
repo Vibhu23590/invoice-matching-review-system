@@ -58,7 +58,7 @@ def cited(inv, field, value, pages):
     return False
 
 
-def evaluate(inv, pages, digest, approved, orders=ORDERS):
+def evaluate(inv, pages, digest, approved, orders=ORDERS, on_check=None):
     """Evaluate against approved runs from the same workspace under a write lock."""
     checks = []
     result = {
@@ -72,10 +72,14 @@ def evaluate(inv, pages, digest, approved, orders=ORDERS):
         "balance": None,
     }
 
+    def record(name, result, detail):
+        finding = {"Check": name, "Result": result, "Detail": detail}
+        checks.append(finding)
+        if on_check is not None:
+            on_check(finding)
+
     def check(name, ok, detail):
-        checks.append(
-            {"Check": name, "Result": "Pass" if ok else "Review", "Detail": detail}
-        )
+        record(name, "Pass" if ok else "Review", detail)
         return ok
 
     def finish(reason, action, decision="Needs review"):
@@ -96,7 +100,13 @@ def evaluate(inv, pages, digest, approved, orders=ORDERS):
         inv.document_type == "invoice" and norm(inv.buyer) == norm(BUYER),
         f"{inv.document_type} · billed to {inv.buyer or 'unspecified'}",
     )
-    check("Approved vendor", bool(vendor), inv.vendor or "Missing supplier")
+    check(
+        "Approved vendor",
+        bool(vendor),
+        f"{vendor['vendor_id']} · {vendor['name']} is approved in procurement records."
+        if vendor
+        else f"No approved supplier match for {inv.vendor or 'missing supplier'}.",
+    )
     issues = []
     for field in ("vendor", "buyer", "number", "date", "currency", "total"):
         if not cited(inv, field, getattr(inv, field), pages) or not getattr(inv, field):
@@ -145,17 +155,16 @@ def evaluate(inv, pages, digest, approved, orders=ORDERS):
             == sorted(norm(i.code) for i in inv.items)
             and norm(previous["site"]) == norm(inv.site)
         )
-        checks.append(
-            {
-                "Check": "Previous approval",
-                "Result": "Duplicate" if same else "Review",
-                "Detail": (
-                    "Same PDF fingerprint."
-                    if previous["digest"] == digest
-                    else f"Original {previous['number']} · {previous['date']} · {previous['currency']} "
-                    f"{previous['total']} · {previous['po']}. Current file has a different fingerprint."
-                ),
-            }
+        record(
+            "Previous approval",
+            "Duplicate" if same else "Review",
+            f"Prior run {previous['run_id'][:8]} · {previous['number']} · "
+            f"{previous['currency']} {previous['total']} · {previous['date']}. "
+            + (
+                "Identical PDF fingerprint."
+                if previous["digest"] == digest
+                else "Different PDF fingerprint. Compared supplier, invoice number and billing details."
+            ),
         )
         if same:
             return finish(
@@ -183,7 +192,9 @@ def evaluate(inv, pages, digest, approved, orders=ORDERS):
         valid = valid and all(
             cited(inv, f, getattr(inv, f), pages) for f in ("subtotal", "tax")
         )
-        detail = f"Net {inv.subtotal} + tax {inv.tax} compared with gross {inv.total}"
+        detail = f"Net {inv.subtotal} + tax {inv.tax} compared with gross {inv.total}."
+        if None not in (net, tax, total):
+            detail += f" Difference {rupees(abs(net + tax - total))}; allowed ₹0.01."
     else:
         valid = (
             inv.tax_basis == "inclusive" and inv.subtotal is None and inv.tax is None
@@ -226,11 +237,20 @@ def evaluate(inv, pages, digest, approved, orders=ORDERS):
                     }
                 )
         result["candidates"] = candidates
+        record(
+            "PO reference",
+            "Review",
+            "No explicit PO. Candidates: "
+            + (", ".join(f"{c['PO']} ({c['Site']})" for c in candidates) or "none"),
+        )
         return finish(
             f"No PO reference appears on the invoice. {len(candidates)} candidate order(s) match.",
             "Ask the vendor to confirm the service site and purchase order.",
         )
     if not order:
+        record(
+            "PO reference", "Review", f"{inv.po} was not found in procurement records."
+        )
         return finish(
             f"Purchase order {inv.po} is unknown.",
             "Ask procurement to verify the printed PO reference.",
@@ -271,7 +291,13 @@ def evaluate(inv, pages, digest, approved, orders=ORDERS):
     check(
         "Cumulative PO limit",
         fits,
-        f"{rupees(available)} available + {rupees(tolerance)} lifetime tolerance.",
+        f"PO {rupees(cap)} − prior approvals {rupees(prior)} = {rupees(available)} available. "
+        f"Requested {inv.currency} {inv.total}. Lifetime tolerance {rupees(tolerance)}."
+        + (
+            f" Projected PO overage {rupees(total - available)}."
+            if total is not None and total > available
+            else ""
+        ),
     )
     failed = [c for c in checks if c["Result"] == "Review"]
     if failed:

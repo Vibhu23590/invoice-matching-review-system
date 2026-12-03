@@ -7,12 +7,21 @@ from pathlib import Path
 import streamlit as st
 from flow import process
 from policy import VENDORS, minor, norm, rupees
-from reader import preview, DEFAULT_MODEL
+from reader import preview, inspect_pdf, InputError, DEFAULT_MODEL
 from store import Store
+from presentation import (
+    check_list,
+    heading,
+    decision_header,
+    metrics,
+    live_panel,
+    trace_rows,
+)
 
 APP_TITLE = "Invoice Matching & Review System"
 st.set_page_config(page_title=APP_TITLE, page_icon="🧾", layout="wide")
 ROOT = Path(__file__).resolve().parent
+st.html(ROOT / "ap.css")
 
 
 def setting(name, default=""):
@@ -100,7 +109,7 @@ def review_form(run_id, invoice):
             st.rerun()
 
 
-def show_run(run_id):
+def show_run(run_id, target=st):
     row = db.detail(space, run_id)
     if not row:
         return
@@ -108,19 +117,8 @@ def show_run(run_id):
     inv = json.loads(row["invoice"])
     audit = json.loads(row["audit"])
     status = row["status"]
-    st.subheader(status)
+    decision_header(row, inv, out, target)
     st.caption(row["filename"] + " · Run " + run_id[:8])
-    getattr(
-        st,
-        {
-            "Approved": "success",
-            "Needs review": "warning",
-            "Blocked as duplicate": "warning",
-            "Processing failed": "error",
-            "Rejected": "error",
-        }[status],
-    )(out["reason"])
-    st.write(out["next"])
     if review := out.get("review"):
         if status == "Approved":
             st.write(f"Confirmed purchase order **{out['po']}**")
@@ -155,44 +153,66 @@ def show_run(run_id):
     if out["candidates"]:
         st.write("Candidate purchase orders")
         st.dataframe(out["candidates"], hide_index=True)
-    if out["checks"]:
-        st.write("Decision checks")
-        st.dataframe(out["checks"], hide_index=True, width="stretch")
-    if row["pdf"]:
-        with st.expander("Source document and extracted evidence", expanded=bool(inv)):
-            left, right = st.columns([1, 1])
-            with left:
-                page = st.number_input(
-                    "Source page", 1, max(1, audit["pages"]), 1, key="p" + run_id
-                )
-                st.image(preview(bytes(row["pdf"]), page), width="stretch")
-            with right:
-                if inv:
-                    fields = (
-                        "vendor",
-                        "buyer",
-                        "number",
-                        "date",
-                        "currency",
-                        "po",
-                        "site",
-                        "subtotal",
-                        "tax",
-                        "total",
-                    )
-                    st.dataframe(
-                        [{"Field": f, "Value": inv.get(f) or "—"} for f in fields],
-                        hide_index=True,
-                    )
-                    st.write("Gemini source references")
-                    st.dataframe(inv["evidence"], hide_index=True)
-                    if inv["items"]:
-                        st.dataframe(inv["items"], hide_index=True)
+    labels = ["Decision checks", "Source evidence", "Run activity"]
     if status == "Needs review":
-        review_form(run_id, inv)
-    with st.expander("Run details"):
+        labels.insert(1, "Resolve invoice")
+    tabs = dict(zip(labels, st.tabs(labels)))
+    if "Resolve invoice" in tabs:
+        with tabs["Resolve invoice"]:
+            review_form(run_id, inv)
+    with tabs["Decision checks"]:
+        if out["checks"]:
+            st.caption(
+                "Checks from the original automated assessment"
+                if out.get("review")
+                else "Checks evaluated for this decision"
+            )
+            findings = sorted(
+                out["checks"], key=lambda check: check["Result"] == "Pass"
+            )
+            st.html(check_list(findings))
+        else:
+            st.info("Processing stopped before business checks could run.")
+    with tabs["Source evidence"]:
+        if row["pdf"]:
+            with st.container():
+                left, right = st.columns([1, 1])
+                with left:
+                    page = st.number_input(
+                        "Source page", 1, max(1, audit["pages"]), 1, key="p" + run_id
+                    )
+                    st.image(preview(bytes(row["pdf"]), page), width="stretch")
+                with right:
+                    if inv:
+                        fields = (
+                            "vendor",
+                            "buyer",
+                            "number",
+                            "date",
+                            "currency",
+                            "po",
+                            "site",
+                            "subtotal",
+                            "tax",
+                            "total",
+                        )
+                        st.dataframe(
+                            [{"Field": f, "Value": inv.get(f) or "—"} for f in fields],
+                            hide_index=True,
+                        )
+                        st.write("Gemini source references")
+                        st.dataframe(inv["evidence"], hide_index=True)
+                        if inv["items"]:
+                            st.dataframe(inv["items"], hide_index=True)
+        else:
+            st.caption("No readable PDF was saved for this run.")
+    with tabs["Run activity"]:
         st.caption(f"{run_id} · {row['created']} UTC · {audit['model']}")
-        st.dataframe(audit["events"], hide_index=True)
+        st.html(trace_rows(audit["events"]))
+        original = out.get("review", {}).get("original", out)
+        st.caption(f"Saved automated decision · {original['decision']}")
+        if review := out.get("review"):
+            st.caption(f"Manual review · {review['decision']} · {review['time']}")
         st.download_button(
             "Download decision JSON",
             json.dumps(
@@ -206,16 +226,24 @@ def show_run(run_id):
 
 
 with st.sidebar:
-    st.title(APP_TITLE)
+    st.html(
+        '<div class="ap-brand"><small>Accounts payable</small>'
+        f"<h2>{APP_TITLE.replace('&', '&amp;')}</h2></div>"
+    )
     view = st.radio(
         "Workspace",
-        ["Process invoice", "Run history", "Purchase orders"],
+        ["Process invoice", "Review queue", "Run history", "Purchase orders"],
         key="nav",
         index=0,
+        format_func=lambda name: {
+            "Process invoice": "Invoice intake",
+            "Run history": "Run history",
+        }.get(name, name),
     )
+    st.divider()
     st.caption(f"Workspace {space[:8]} · " + ("PostgreSQL" if url else "Local SQLite"))
     st.caption(
-        "Bookmark this workspace URL to revisit its runs. Share the app's base URL for a fresh reviewer workspace."
+        "Bookmark this workspace to return to its invoices and purchase orders."
     )
     if st.button("Start fresh workspace"):
         fresh()
@@ -231,66 +259,162 @@ with st.sidebar:
             "An approval clears the invoice for the next AP step. Payment is outside this workflow."
         )
 
+
+def open_run(run_id):
+    st.session_state["last_run"] = run_id
+    st.session_state["nav"] = "Process invoice"
+
+
 if view == "Process invoice":
-    st.title("Process an invoice")
-    st.write("Check a supplier invoice against its purchase order and prior approvals.")
+    heading(
+        "Invoice intake",
+        "Process a supplier PDF against purchase orders and earlier approvals.",
+    )
+    summary_slot = st.empty()
+    summary_slot.html(metrics(db.overview(space)))
     if not key:
         st.info("Add GEMINI_API_KEY in Streamlit secrets to enable live extraction.")
-    mode = st.radio(
-        "Document source", ["Sample invoice", "Upload PDF"], horizontal=True
-    )
-    raw, name = None, None
-    if mode == "Sample invoice":
-        sample = st.selectbox(
-            "Demo invoice", samples, format_func=lambda p: p.stem.replace("_", " ")
+    live_slot = st.empty()
+    intake, queue = st.columns([1.35, 1], gap="medium")
+    with intake, st.container(border=True, key="intake_card"):
+        st.subheader("Invoice document")
+        mode = st.radio(
+            "Document source",
+            ["Sample invoice", "Upload PDF"],
+            horizontal=True,
+            label_visibility="collapsed",
         )
-        if sample:
-            raw, name = sample.read_bytes(), sample.name
-            st.download_button("Download sample PDF", raw, name, "application/pdf")
-        st.caption(
-            "For the linked scenarios, process A1 first, then E1, E2 and E5 in any order. E3 and E4 run independently."
+        raw, name = None, None
+        if mode == "Sample invoice":
+            sample = st.selectbox(
+                "Sample invoice",
+                samples,
+                format_func=lambda p: p.stem.replace("_", " "),
+            )
+            if sample:
+                raw, name = sample.read_bytes(), sample.name
+        else:
+            up = st.file_uploader("Invoice PDF · up to 6 MB and 12 pages", type=["pdf"])
+            if up:
+                raw, name = up.getvalue(), up.name
+        st.caption("Use synthetic invoices. Processing sends the document to Gemini.")
+        buttons = st.columns(2)
+        submit = buttons[0].button(
+            "Process invoice",
+            icon=":material/play_arrow:",
+            type="primary",
+            disabled=not raw or not key,
+            width="stretch",
         )
-    else:
-        up = st.file_uploader("Invoice PDF · up to 6 MB and 12 pages", type=["pdf"])
-        if up:
-            raw, name = up.getvalue(), up.name
-    st.caption(
-        "Use synthetic documents. Processing sends the PDF to Google's Gemini API and stores the run in this workspace."
-    )
-    if st.button("Process invoice", type="primary", disabled=not raw or not key):
-        with st.status("Processing invoice", expanded=True) as progress:
+        if mode == "Sample invoice" and raw:
+            buttons[1].download_button(
+                "Download PDF", raw, name, "application/pdf", width="stretch"
+            )
+    with queue, st.container(border=True, key="pending_card"):
+        queue_slot = st.empty()
+
+    if submit:
+        timeline = live_slot
+        events = []
+
+        def update(event):
+            events.append(event)
+            timeline.html(live_panel(events))
+
+        try:
+            run_id = process(db, space, name, raw, key, model, on_event=update)
+            st.session_state["last_run"] = run_id
+        except Exception:
+            st.error(
+                "Could not confirm the saved decision. Check database connectivity and run history before retrying."
+            )
+            st.stop()
+        timeline.empty()
+        summary_slot.html(metrics(db.overview(space)))
+
+    with queue_slot.container():
+        pending = db.review_queue(space)
+        if pending:
+            st.subheader("Review queue")
+            st.caption("Oldest outstanding invoices")
+            for row in pending:
+                i = json.loads(row["invoice"])
+                col, action = st.columns([2.3, 1], vertical_alignment="center")
+                col.text(i.get("vendor") or row["filename"])
+                col.caption(
+                    f"{i.get('number') or 'No invoice number'} · {i.get('currency') or ''} {i.get('total') or '—'}"
+                )
+                action.button(
+                    "Inspect",
+                    key="jump" + row["run_id"],
+                    on_click=open_run,
+                    args=(row["run_id"],),
+                )
+        elif raw:
+            st.subheader("Document preview")
             try:
-                run_id = process(db, space, name, raw, key, model, progress.write)
-                st.session_state["last_run"] = run_id
-                failed = db.detail(space, run_id)["status"] == "Processing failed"
-                progress.update(
-                    label="Processing failed" if failed else "Decision recorded",
-                    state="error" if failed else "complete",
-                    expanded=False,
-                )
-            except Exception:
-                progress.update(
-                    label="Could not confirm the saved decision", state="error"
-                )
-                st.error("Check database connectivity and run history before retrying.")
-                st.stop()
+                page_count = inspect_pdf(raw)
+                image_col, file_col = st.columns([1, 1.3])
+                image_col.image(preview(raw, 1), width="stretch")
+                file_col.text(name)
+                file_col.caption(f"Page 1 of {page_count} · {len(raw) / 1024:.1f} KB")
+            except (InputError, RuntimeError, ValueError):
+                st.info("A preview is unavailable for this document.")
+        else:
+            st.subheader("Review queue")
+            st.info("No invoices awaiting review.", icon=":material/task_alt:")
     if st.session_state.get("last_run"):
-        st.divider()
-        show_run(st.session_state["last_run"])
-elif view == "Run history":
-    st.title("Run history")
+        show_run(st.session_state["last_run"], live_slot)
+elif view in ("Review queue", "Run history"):
+    queue_only = view == "Review queue"
+    heading(
+        view,
+        "Investigate exceptions and record a resolution."
+        if queue_only
+        else "Find a previous decision and inspect its evidence.",
+    )
     rows = db.history(space)
-    statuses = [
-        "Approved",
-        "Needs review",
-        "Blocked as duplicate",
-        "Processing failed",
-        "Rejected",
-    ]
-    for col, label in zip(st.columns(len(statuses)), statuses):
-        col.metric(label, sum(r["status"] == label for r in rows))
-    filt = st.selectbox("Decision filter", ["All decisions"] + statuses)
+    counts = db.overview(space)
+    st.html(metrics(counts))
+    search_col, filter_col = st.columns([2, 1])
+    term = (
+        search_col.text_input(
+            "Search invoices", placeholder="Supplier, invoice number, PO or filename"
+        )
+        .casefold()
+        .strip()
+    )
+    if queue_only:
+        filt = "Needs review"
+        rows.reverse()
+        filter_col.caption("Outstanding invoices · oldest first")
+    else:
+        filt = filter_col.selectbox(
+            "Decision filter",
+            [
+                "All decisions",
+                "Approved",
+                "Needs review",
+                "Blocked as duplicate",
+                "Processing failed",
+                "Rejected",
+            ],
+        )
     matches = [r for r in rows if filt == "All decisions" or r["status"] == filt]
+    if term:
+
+        def contains(row):
+            invoice, outcome = json.loads(row["invoice"]), json.loads(row["outcome"])
+            values = [
+                row["filename"],
+                row["run_id"],
+                invoice.get("number"),
+                invoice.get("vendor"),
+                outcome.get("po"),
+            ]
+            return any(term in str(value).casefold() for value in values if value)
+
+        matches = [row for row in matches if contains(row)]
     if matches:
         summary = []
         for r in matches:
@@ -319,10 +443,36 @@ elif view == "Run history":
     else:
         st.info("No matching runs in this workspace.")
 else:
-    st.title("Purchase orders")
+    heading(
+        "Purchase orders",
+        "Inspect current authorizations, approved spend and remaining balances.",
+    )
     orders = db.purchase_orders(space)
-    st.caption("Procurement reference data · current authorized amounts in INR")
-    st.dataframe(orders, hide_index=True, width="stretch")
+    with db.connection() as conn:
+        approvals = db.approvals(conn, space)
+    spend = {}
+    for approval in approvals:
+        po_key = norm(approval["approved_po"])
+        spend[po_key] = spend.get(po_key, 0) + approval["amount"]
+    vendors = {v["vendor_id"]: v["name"] for v in VENDORS}
+    st.dataframe(
+        [
+            {
+                "Order": o["po"],
+                "Supplier": vendors.get(o["vendor_id"], o["vendor_id"]),
+                "Site": o["site"],
+                "Scope": o["scope"],
+                "Authorized": rupees(minor(o["limit_rupees"])),
+                "Approved spend": rupees(spend.get(o["po"], 0)),
+                "Available": rupees(minor(o["limit_rupees"]) - spend.get(o["po"], 0)),
+                "Allowed item codes": o["codes"],
+                "Status": o["status"],
+            }
+            for o in orders
+        ],
+        hide_index=True,
+        width="stretch",
+    )
 
     st.subheader("Amend purchase order")
     st.caption("Record a procurement-approved increase in this workspace.")

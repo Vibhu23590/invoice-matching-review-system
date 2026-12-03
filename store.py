@@ -170,6 +170,7 @@ class Store:
         audit,
         error=None,
         stage=lambda label: None,
+        on_check=None,
     ):
         digest = hashlib.sha256(raw).hexdigest()
         with self.connection(write=True) as db:
@@ -195,9 +196,9 @@ class Store:
             else:
                 stage("Retrieving prior approvals")
                 approvals = self.approvals(db, space)
-                stage("Validating evidence, matching PO and calculating exposure")
+                stage("Checking supplier, invoice, purchase order and balance")
                 orders = self.current_orders(db, space)
-                result = evaluate(inv, pages, digest, approvals, orders)
+                result = evaluate(inv, pages, digest, approvals, orders, on_check)
                 if result["related"]:
                     original = next(
                         a for a in approvals if a["run_id"] == result["related"]
@@ -345,6 +346,25 @@ class Store:
             "Lifetime tolerance": tolerance,
             "After": available - amount,
         }
+
+    def overview(self, space):
+        with self.connection() as db:
+            counts = self.query(
+                db,
+                "SELECT status, COUNT(*) AS n FROM desk_runs WHERE space=? GROUP BY status",
+                (space,),
+            )
+            return {r["status"]: r["n"] for r in counts}
+
+    def review_queue(self, space):
+        with self.connection() as db:
+            rows = self.query(
+                db,
+                """SELECT run_id,filename,invoice,outcome FROM desk_runs
+                WHERE space=? AND status='Needs review' ORDER BY created ASC LIMIT 3""",
+                (space,),
+            )
+            return [dict(r) for r in rows]
 
     def history(self, space):
         with self.connection() as db:
